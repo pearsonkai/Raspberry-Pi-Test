@@ -1,6 +1,7 @@
 #include "pico/stdlib.h"
 #include <cstdlib>
 #include <iostream>
+#include <string>
 
 struct Letter {
     std::string author;

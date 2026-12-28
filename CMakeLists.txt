@@ -14,17 +14,28 @@ set(CMAKE_CXX_STANDARD 17)
 
 pico_sdk_init()
 
-add_executable(pico_test
+add_executable(sort EXCLUDE_FROM_ALL
+    sort.cpp
+)
+
+add_executable(letter EXCLUDE_FROM_ALL
     letter.cpp
 )
 
-target_link_libraries(pico_test
+target_link_libraries(sort
+    pico_stdlib
+    pico_rand
+    pico_status_led
+)
+
+target_link_libraries(letter
     pico_stdlib
 )
 
-pico_add_extra_outputs(pico_test)
+pico_add_extra_outputs(sort)
+pico_add_extra_outputs(letter)
 
-pico_enable_stdio_usb(pico_test 1)
-pico_enable_stdio_uart(pico_test 0)
-
-pico_add_extra_outputs(pico_test)
+pico_enable_stdio_usb(sort 1)
+pico_enable_stdio_uart(sort 0)
+pico_enable_stdio_usb(letter 1)
+pico_enable_stdio_uart(letter 0)

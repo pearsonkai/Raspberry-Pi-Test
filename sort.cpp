@@ -44,18 +44,27 @@ int main() {
     constexpr uint32_t NUM_VALUES = 300;
     uint32_t values[NUM_VALUES];
 
-    for(uint32_t i = 0 ; i < NUM_VALUES; i++) {
-        values[i] = get_rand_32() % 10000;
-    }
+    while(true) {
+        uint32_t input = 0;
+        std::cin >> input;
+        if(input == 0) {
+            break;
+        }
+        
+        for(uint32_t i = 0 ; i < NUM_VALUES; i++) {
+            values[i] = get_rand_32() % 10000;
+        }
 
-    std::cout << "Initial Array: ";
-    print(values, NUM_VALUES);
-    
-    bubble(values, NUM_VALUES);
-    
-    std::cout << "Sorted Array: " << std::flush;
-    print(values, NUM_VALUES);
-    
+        std::cout << "Initial Array: ";
+        print(values, NUM_VALUES);
+        
+        bubble(values, NUM_VALUES);
+        
+        std::cout << "Sorted Array: " << std::flush;
+        print(values, NUM_VALUES);
+        
+        
+    }
     status_led_set_state(false);
     return 0;
 }

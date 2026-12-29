@@ -22,6 +22,10 @@ add_executable(letter EXCLUDE_FROM_ALL
     letter.cpp
 )
 
+add_executable(lcd EXCLUDE_FROM_ALL
+    lcd.cpp
+)
+
 target_link_libraries(sort
     pico_stdlib
     pico_rand
@@ -32,10 +36,20 @@ target_link_libraries(letter
     pico_stdlib
 )
 
+target_link_libraries(lcd
+    pico_stdlib
+    pico_rand
+    pico_status_led
+    hardware_spi
+)
+
 pico_add_extra_outputs(sort)
 pico_add_extra_outputs(letter)
+pico_add_extra_outputs(lcd)
 
 pico_enable_stdio_usb(sort 1)
 pico_enable_stdio_uart(sort 0)
 pico_enable_stdio_usb(letter 1)
 pico_enable_stdio_uart(letter 0)
+pico_enable_stdio_usb(lcd 1)
+pico_enable_stdio_uart(lcd 0)

@@ -10,14 +10,12 @@
 
 #define LCD_SPI spi1
 
-#define LCD_MOSI_PIN 11
-#define LCD_SCK_PIN 10
-#define LCD_CS_PIN 9
 #define LCD_DC_PIN 8
+#define LCD_CS_PIN 9
+#define LCD_SCK_PIN 10
+#define LCD_MOSI_PIN 11
 #define LCD_RST_PIN 12
 #define LCD_BL_PIN 13
-
-
 
 using Colour565 = uint16_t;
 constexpr Colour565 RED = 0b1111100000000000;
@@ -28,6 +26,24 @@ constexpr uint16_t LCD_HEIGHT = 128;
 constexpr uint16_t LCD_X_OFFSET = 1;
 constexpr uint16_t LCD_Y_OFFSET = 2;
 
+static inline void write_cmd(uint8_t cmd) {
+    gpio_put(LCD_DC_PIN, 0);
+    gpio_put(LCD_CS_PIN, 0);
+    spi_write_blocking(LCD_SPI, &cmd, 1);
+    gpio_put(LCD_CS_PIN, 1);
+}
+
+static inline void write_data(const uint8_t *buf, size_t len) {
+    gpio_put(LCD_DC_PIN, 1);
+    gpio_put(LCD_CS_PIN, 0);
+    spi_write_blocking(LCD_SPI, buf, len);
+    gpio_put(LCD_CS_PIN, 1);
+}
+
+static void write_register(uint8_t cmd, const uint8_t *data, size_t len) {
+    write_cmd(cmd);
+    write_data(data, len);
+}
 
 void lcd_pin_init() {
     gpio_init(LCD_CS_PIN);
@@ -56,25 +72,6 @@ void lcd_hardware_reset() {
     sleep_ms(100);
     gpio_put(LCD_RST_PIN, 1);
     sleep_ms(100);
-}
-
-static inline void write_cmd(uint8_t cmd) {
-    gpio_put(LCD_DC_PIN, 0);
-    gpio_put(LCD_CS_PIN, 0);
-    spi_write_blocking(LCD_SPI, &cmd, 1);
-    gpio_put(LCD_CS_PIN, 1);
-}
-
-static inline void write_data(const uint8_t *buf, size_t len) {
-    gpio_put(LCD_DC_PIN, 1);
-    gpio_put(LCD_CS_PIN, 0);
-    spi_write_blocking(LCD_SPI, buf, len);
-    gpio_put(LCD_CS_PIN, 1);
-}
-
-static void write_register(uint8_t cmd, const uint8_t *data, size_t len) {
-    write_cmd(cmd);
-    write_data(data, len);
 }
 
 void lcd_init() {
@@ -126,6 +123,7 @@ void lcd_init() {
     write_cmd(0x29);
 }
 
+
 void draw_pixel(uint16_t x, uint16_t y, Colour565 color565) {
     uint16_t x_adj = x + LCD_X_OFFSET;
     uint16_t y_adj = y + LCD_Y_OFFSET;
@@ -170,12 +168,24 @@ void fill_screen(Colour565 color565) {
 int main() {
     stdio_init_all();
     
-    spi_init(LCD_SPI, 10000000);
+    spi_init(LCD_SPI, 20000000);
     spi_set_format(LCD_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     lcd_init();
 
     fill_screen(0x0000);
     draw_pixel(15,15,RED);
+
+        
+    constexpr uint8_t BUTTON_PIN = 16;
+    gpio_init(BUTTON_PIN);
+    gpio_set_dir(BUTTON_PIN, GPIO_IN);
+    gpio_pull_up(BUTTON_PIN);
+
+    bool button_down = false;
+    while(true) {
+        button_down = !gpio_get(BUTTON_PIN);
+        gpio_put(LCD_BL_PIN, !button_down);
+    }
 
     return 0;
 }

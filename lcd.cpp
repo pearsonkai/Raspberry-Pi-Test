@@ -12,6 +12,11 @@
 #define LCD_CS_PIN 9
 #define LCD_DC_PIN 8
 
+using Colour565 = uint16_t;
+constexpr Colour565 RED = 0b1111100000000000;
+constexpr Colour565 BLUE = 0b0000011111100000;
+constexpr Colour565 GREEN = 0b0000000000011111;
+
 static inline void write_cmd(uint8_t cmd) {
     gpio_put(LCD_DC_PIN, 0);
     gpio_put(LCD_CS_PIN, 0);
@@ -26,7 +31,7 @@ static inline void write_data(const uint8_t *buf, size_t len) {
     gpio_put(LCD_CS_PIN, 1);
 }
 
-void draw_pixel_direct(uint16_t x, uint16_t y, uint16_t color565) {
+void draw_pixel(uint16_t x, uint16_t y, Colour565 color565) {
     // Adjust for Waveshare 1.8" panel RAM offset (horizontal orientation)
     uint16_t x_adj = x + 1;
     uint16_t y_adj = y + 2;
@@ -45,5 +50,7 @@ void draw_pixel_direct(uint16_t x, uint16_t y, uint16_t color565) {
 }
 
 int main() {
+    draw_pixel(15,15,RED);
 
+    return 0;
 }

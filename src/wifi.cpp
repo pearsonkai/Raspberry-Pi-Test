@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <iostream>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #include "wifi_credentials.hpp"

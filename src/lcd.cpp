@@ -2,11 +2,16 @@
 #include "pico/stdio.h"
 #include "pico/rand.h"
 #include "pico/status_led.h"
+
 #include "hardware/spi.h"
+#include "hardware/flash.h"
+
 #include <cstdlib>
 #include <cstdint>
 #include <iostream>
 #include <vector>
+
+#define BMP_OFFSET 0x380000
 
 #define LCD_SPI spi1
 
@@ -18,6 +23,8 @@
 #define LCD_BL_PIN 13
 
 using Colour565 = uint16_t;
+using Colour888 = uint32_t;
+
 constexpr Colour565 RED = 0b1111100000000000;
 constexpr Colour565 GREEN = 0b0000011111100000;
 constexpr Colour565 BLUE = 0b0000000000011111;
@@ -141,7 +148,7 @@ void draw_pixel(uint16_t x, uint16_t y, Colour565 color565) {
     write_data(pixel, 2);
 }
 
-void fill_screen(Colour565 color565) {
+void fill_screen(Colour565 colour) {
     const uint8_t col_data[4] = {0, static_cast<uint8_t>(LCD_X_OFFSET), 0, static_cast<uint8_t>(LCD_X_OFFSET + LCD_WIDTH - 1)};
     const uint8_t row_data[4] = {0, static_cast<uint8_t>(LCD_Y_OFFSET), 0, static_cast<uint8_t>(LCD_Y_OFFSET + LCD_HEIGHT - 1)};
     uint8_t row[LCD_WIDTH * 2];
@@ -153,8 +160,8 @@ void fill_screen(Colour565 color565) {
     write_cmd(0x2C);
 
     for (uint16_t x = 0; x < LCD_WIDTH; ++x) {
-        row[x * 2] = static_cast<uint8_t>(color565 >> 8);
-        row[x * 2 + 1] = static_cast<uint8_t>(color565 & 0xFF);
+        row[x * 2] = static_cast<uint8_t>(colour >> 8);
+        row[x * 2 + 1] = static_cast<uint8_t>(colour & 0xFF);
     }
 
     gpio_put(LCD_DC_PIN, 1);
@@ -165,6 +172,46 @@ void fill_screen(Colour565 color565) {
     gpio_put(LCD_CS_PIN, 1);
 }
 
+Colour565 convert(Colour888 value) {
+    uint8_t r = (value >> 16) & 0xFF;
+    uint8_t g = (value >> 8)  & 0xFF;
+    uint8_t b = value & 0xFF;
+
+    return ((r >> 3) << 11) |
+           ((g >> 2) << 5)  |
+           (b >> 3);
+}
+
+void display_bmp(const Colour888 * bmp) {
+    const uint8_t col_data[4] = {0, static_cast<uint8_t>(LCD_X_OFFSET), 0, static_cast<uint8_t>(LCD_X_OFFSET + LCD_WIDTH - 1)};
+    const uint8_t row_data[4] = {0, static_cast<uint8_t>(LCD_Y_OFFSET), 0, static_cast<uint8_t>(LCD_Y_OFFSET + LCD_HEIGHT - 1)};
+    uint8_t row[LCD_WIDTH * 2];
+
+    write_cmd(0x2A);
+    write_data(col_data, sizeof(col_data));
+    write_cmd(0x2B);
+    write_data(row_data, sizeof(row_data));
+    write_cmd(0x2C);
+
+    
+    for (uint16_t y = 0; y < LCD_HEIGHT; ++y) {
+     
+        for (uint16_t x = 0; x < LCD_WIDTH; ++x) {
+            Colour565 colour = convert(bmp[y * LCD_WIDTH + x]);
+            row[x * 2] = static_cast<uint8_t>(colour);
+            row[x * 2 + 1] = static_cast<uint8_t>(colour);
+        }
+        gpio_put(LCD_DC_PIN, 1);
+        gpio_put(LCD_CS_PIN, 0);
+    
+        spi_write_blocking(LCD_SPI, row, sizeof(row));
+        gpio_put(LCD_CS_PIN, 1);
+    }
+
+    
+    
+}
+
 int main() {
     stdio_init_all();
     
@@ -172,10 +219,11 @@ int main() {
     spi_set_format(LCD_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     lcd_init();
 
-    fill_screen(0x0000);
-    draw_pixel(15,15,RED);
+    // picotool load -v media/rasp-24bit.bmp -t bin -o 0x10380000 <-- run this file to flash the bmp into the pico instead of dragging in...
+    const Colour888 * bmp_location = reinterpret_cast<const Colour888*>(XIP_BASE + BMP_OFFSET);
+    display_bmp(bmp_location);
 
-        
+    /*
     constexpr uint8_t BUTTON_PIN = 16;
     gpio_init(BUTTON_PIN);
     gpio_set_dir(BUTTON_PIN, GPIO_IN);
@@ -185,7 +233,7 @@ int main() {
     while(true) {
         button_down = !gpio_get(BUTTON_PIN);
         gpio_put(LCD_BL_PIN, !button_down);
-    }
+    }*/
 
     return 0;
 }

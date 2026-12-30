@@ -32,6 +32,10 @@ add_executable(wifi EXCLUDE_FROM_ALL
     src/wifi.cpp
 )
 
+target_include_directories(wifi PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
 target_link_libraries(letter
     pico_stdlib
 )

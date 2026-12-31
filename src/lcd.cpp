@@ -1,37 +1,6 @@
-#include "pico/stdlib.h"
-#include "pico/stdio.h"
-#include "pico/rand.h"
-#include "pico/status_led.h"
+#include "lcd.hpp"
 
-#include "hardware/spi.h"
-#include "hardware/flash.h"
 
-#include <cstdlib>
-#include <cstdint>
-#include <iostream>
-#include <vector>
-
-#define BMP_OFFSET 0x380000
-
-#define LCD_SPI spi1
-
-#define LCD_DC_PIN 8 // data command
-#define LCD_CS_PIN 9 // chip select
-#define LCD_SCK_PIN 10 // serial clock 
-#define LCD_MOSI_PIN 11 // spi pin
-#define LCD_RST_PIN 12 // reset
-#define LCD_BL_PIN 13 // backlight
-
-using Colour565 = uint16_t;
-using Colour888 = uint32_t;
-
-constexpr Colour565 RED = 0b1111100000000000;
-constexpr Colour565 GREEN = 0b0000011111100000;
-constexpr Colour565 BLUE = 0b0000000000011111;
-constexpr uint16_t LCD_WIDTH = 160;
-constexpr uint16_t LCD_HEIGHT = 128;
-constexpr uint16_t LCD_X_OFFSET = 1;
-constexpr uint16_t LCD_Y_OFFSET = 2;
 
 static inline void write_cmd(uint8_t cmd) {
     gpio_put(LCD_DC_PIN, 0);
@@ -185,7 +154,7 @@ static uint16_t read_u16_le(const uint8_t *data) {
            (static_cast<uint16_t>(data[1]) << 8);
 }
 
-static uint32_t read_u32_le(const uint8_t *data) {
+uint32_t read_u32_le(const uint8_t *data) {
     return static_cast<uint32_t>(data[0]) |
            (static_cast<uint32_t>(data[1]) << 8) |
            (static_cast<uint32_t>(data[2]) << 16) |
@@ -225,38 +194,6 @@ void display_bmp(const uint8_t *bmp, bool top_down) {
         spi_write_blocking(LCD_SPI, row, sizeof(row));
         gpio_put(LCD_CS_PIN, 1);
     }
-}
-
-int main() {
-    stdio_init_all();
-    
-    spi_init(LCD_SPI, 10000000);
-    spi_set_format(LCD_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
-    lcd_init();
-
-    // picotool load -v media/rasp-24bit.bmp -t bin -o 0x10380000 <-- run this file to flash the bmp into the pico instead of dragging in...
-    const uint8_t * bmp_location = reinterpret_cast<const uint8_t*>(XIP_BASE + BMP_OFFSET);
-
-    const uint32_t pixel_offset = read_u32_le(bmp_location + 10);
-    const int32_t width = static_cast<int32_t>(read_u32_le(bmp_location + 18));
-    const int32_t height = static_cast<int32_t>(read_u32_le(bmp_location + 22));
-
-    display_bmp(bmp_location + pixel_offset, false);
-
-
-    
-    constexpr uint8_t BUTTON_PIN = 16;
-    gpio_init(BUTTON_PIN);
-    gpio_set_dir(BUTTON_PIN, GPIO_IN);
-    gpio_pull_up(BUTTON_PIN);
-
-    bool button_down = false;
-    while(true) {
-        button_down = !gpio_get(BUTTON_PIN);
-        gpio_put(LCD_BL_PIN, !button_down);
-    }
-
-    return 0;
 }
 
 /*

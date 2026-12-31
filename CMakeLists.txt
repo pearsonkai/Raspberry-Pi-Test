@@ -25,6 +25,7 @@ add_executable(sort EXCLUDE_FROM_ALL
 )
 
 add_executable(lcd EXCLUDE_FROM_ALL
+    src/main.cpp
     src/lcd.cpp
 )
 

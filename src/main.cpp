@@ -1,5 +1,58 @@
 #include "lcd.hpp"
 
+#define LEFT_PIN 2
+#define RIGHT_PIN 1
+#define JUMP_PIN 0
+
+struct AABB {
+    uint8_t x;
+    uint8_t y;
+    uint8_t width;
+    uint8_t height;
+};
+
+struct Character {
+    AABB box;
+    float vx;
+    float vy;
+};
+
+void draw_AABB(const AABB & box, Colour565 colour) {
+    for(uint8_t i = box.y - box.height; i < box.y; i++) {
+        for(uint8_t j = box.x; j < box.x + box.width; j++) {
+            draw_pixel(j, i, colour);
+        }
+    }
+}
+
+void apply_physics(Character & character) {
+    character.box.y += static_cast<uint8_t>(character.vy); 
+
+    if(character.box.y > LCD_HEIGHT) {
+        character.box.y = LCD_HEIGHT;
+        character.vy = 0;
+    }
+
+    character.vy += 0.3;
+}
+
+int gameloop() {
+    Character myCharacter {15,30,2,5};
+
+    while(true) {
+        if(!gpio_get(JUMP_PIN)) {
+            myCharacter.vy = -2;
+        }
+        
+        apply_physics(myCharacter);
+
+        fill_screen(WHITE);
+        draw_AABB(myCharacter.box, RED);
+    }
+
+    return 0;
+}
+
 int main() {
     stdio_init_all();
     
@@ -16,18 +69,12 @@ int main() {
 
     display_bmp(bmp_location + pixel_offset, false);
 
-
     
-    constexpr uint8_t BUTTON_PIN = 16;
-    gpio_init(BUTTON_PIN);
-    gpio_set_dir(BUTTON_PIN, GPIO_IN);
-    gpio_pull_up(BUTTON_PIN);
+    gpio_init(JUMP_PIN);
+    gpio_set_dir(JUMP_PIN, GPIO_IN);
+    gpio_pull_up(JUMP_PIN);
 
-    bool button_down = false;
-    while(true) {
-        button_down = !gpio_get(BUTTON_PIN);
-        gpio_put(LCD_BL_PIN, !button_down);
-    }
+    gameloop();
 
     return 0;
 }

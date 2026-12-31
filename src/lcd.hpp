@@ -31,6 +31,7 @@ using Colour888 = uint32_t;
 constexpr Colour565 RED = 0b1111100000000000;
 constexpr Colour565 GREEN = 0b0000011111100000;
 constexpr Colour565 BLUE = 0b0000000000011111;
+constexpr Colour565 WHITE = 0b1111111111111111;
 
 constexpr uint16_t LCD_WIDTH = 160;
 constexpr uint16_t LCD_HEIGHT = 128;

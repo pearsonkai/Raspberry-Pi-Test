@@ -221,7 +221,13 @@ int main() {
 
     // picotool load -v media/rasp-24bit.bmp -t bin -o 0x10380000 <-- run this file to flash the bmp into the pico instead of dragging in...
     const Colour888 * bmp_location = reinterpret_cast<const Colour888*>(XIP_BASE + BMP_OFFSET);
-    display_bmp(bmp_location);
+
+    uint32_t pixelOffset;
+    memcpy(&pixelOffset, bmp_location + 10, sizeof(pixelOffset));
+
+    const Colour888* pixels_location = bmp_location + pixelOffset;
+    
+    display_bmp(pixels_location);
 
     /*
     constexpr uint8_t BUTTON_PIN = 16;

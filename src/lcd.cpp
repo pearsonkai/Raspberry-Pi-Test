@@ -15,12 +15,12 @@
 
 #define LCD_SPI spi1
 
-#define LCD_DC_PIN 8
-#define LCD_CS_PIN 9
-#define LCD_SCK_PIN 10
-#define LCD_MOSI_PIN 11
-#define LCD_RST_PIN 12
-#define LCD_BL_PIN 13
+#define LCD_DC_PIN 8 // data command
+#define LCD_CS_PIN 9 // chip select
+#define LCD_SCK_PIN 10 // serial clock 
+#define LCD_MOSI_PIN 11 // spi pin
+#define LCD_RST_PIN 12 // reset
+#define LCD_BL_PIN 13 // backlight
 
 using Colour565 = uint16_t;
 using Colour888 = uint32_t;
@@ -177,15 +177,26 @@ Colour565 convert(Colour888 value) {
     uint8_t g = (value >> 8)  & 0xFF;
     uint8_t b = value & 0xFF;
 
-    return ((r >> 3) << 11) |
-           ((g >> 2) << 5)  |
-           (b >> 3);
+    return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
 }
 
-void display_bmp(const Colour888 * bmp) {
+static uint16_t read_u16_le(const uint8_t *data) {
+    return static_cast<uint16_t>(data[0]) |
+           (static_cast<uint16_t>(data[1]) << 8);
+}
+
+static uint32_t read_u32_le(const uint8_t *data) {
+    return static_cast<uint32_t>(data[0]) |
+           (static_cast<uint32_t>(data[1]) << 8) |
+           (static_cast<uint32_t>(data[2]) << 16) |
+           (static_cast<uint32_t>(data[3]) << 24);
+}
+
+void display_bmp(const uint8_t *bmp, bool top_down) {
     const uint8_t col_data[4] = {0, static_cast<uint8_t>(LCD_X_OFFSET), 0, static_cast<uint8_t>(LCD_X_OFFSET + LCD_WIDTH - 1)};
     const uint8_t row_data[4] = {0, static_cast<uint8_t>(LCD_Y_OFFSET), 0, static_cast<uint8_t>(LCD_Y_OFFSET + LCD_HEIGHT - 1)};
     uint8_t row[LCD_WIDTH * 2];
+    constexpr uint32_t BMP_ROW_BYTES = (LCD_WIDTH * 3 + 3) & ~3;
 
     write_cmd(0x2A);
     write_data(col_data, sizeof(col_data));
@@ -193,13 +204,20 @@ void display_bmp(const Colour888 * bmp) {
     write_data(row_data, sizeof(row_data));
     write_cmd(0x2C);
 
-    
     for (uint16_t y = 0; y < LCD_HEIGHT; ++y) {
-     
+        const uint16_t source_y = top_down ? y : LCD_HEIGHT - 1 - y;
+        const uint8_t *source_row = bmp + source_y * BMP_ROW_BYTES;
+
         for (uint16_t x = 0; x < LCD_WIDTH; ++x) {
-            Colour565 colour = convert(bmp[y * LCD_WIDTH + x]);
-            row[x * 2] = static_cast<uint8_t>(colour);
-            row[x * 2 + 1] = static_cast<uint8_t>(colour);
+            const uint8_t *pixel = source_row + x * 3;
+            const Colour888 colour888 =
+                (static_cast<uint32_t>(pixel[2]) << 16) |
+                (static_cast<uint32_t>(pixel[1]) << 8) |
+                static_cast<uint32_t>(pixel[0]);
+            const Colour565 colour = convert(colour888);
+
+            row[x * 2] = static_cast<uint8_t>(colour >> 8);
+            row[x * 2 + 1] = static_cast<uint8_t>(colour & 0xFF);
         }
         gpio_put(LCD_DC_PIN, 1);
         gpio_put(LCD_CS_PIN, 0);
@@ -207,29 +225,26 @@ void display_bmp(const Colour888 * bmp) {
         spi_write_blocking(LCD_SPI, row, sizeof(row));
         gpio_put(LCD_CS_PIN, 1);
     }
-
-    
-    
 }
 
 int main() {
     stdio_init_all();
     
-    spi_init(LCD_SPI, 20000000);
+    spi_init(LCD_SPI, 10000000);
     spi_set_format(LCD_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     lcd_init();
 
     // picotool load -v media/rasp-24bit.bmp -t bin -o 0x10380000 <-- run this file to flash the bmp into the pico instead of dragging in...
-    const Colour888 * bmp_location = reinterpret_cast<const Colour888*>(XIP_BASE + BMP_OFFSET);
+    const uint8_t * bmp_location = reinterpret_cast<const uint8_t*>(XIP_BASE + BMP_OFFSET);
 
-    uint32_t pixelOffset;
-    memcpy(&pixelOffset, bmp_location + 10, sizeof(pixelOffset));
+    const uint32_t pixel_offset = read_u32_le(bmp_location + 10);
+    const int32_t width = static_cast<int32_t>(read_u32_le(bmp_location + 18));
+    const int32_t height = static_cast<int32_t>(read_u32_le(bmp_location + 22));
 
-    const Colour888* pixels_location = bmp_location + pixelOffset;
+    display_bmp(bmp_location + pixel_offset, false);
+
+
     
-    display_bmp(pixels_location);
-
-    /*
     constexpr uint8_t BUTTON_PIN = 16;
     gpio_init(BUTTON_PIN);
     gpio_set_dir(BUTTON_PIN, GPIO_IN);
@@ -239,7 +254,7 @@ int main() {
     while(true) {
         button_down = !gpio_get(BUTTON_PIN);
         gpio_put(LCD_BL_PIN, !button_down);
-    }*/
+    }
 
     return 0;
 }

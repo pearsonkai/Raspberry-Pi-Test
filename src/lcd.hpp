@@ -5,6 +5,7 @@
 #include "pico/stdio.h"
 #include "pico/rand.h"
 #include "pico/status_led.h"
+#include "pico/time.h"
 
 #include "hardware/spi.h"
 #include "hardware/flash.h"

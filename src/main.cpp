@@ -4,17 +4,33 @@
 #define RIGHT_PIN 1
 #define JUMP_PIN 0
 
+absolute_time_t last_time = get_absolute_time();
+
 struct AABB {
     uint8_t x;
     uint8_t y;
     uint8_t width;
     uint8_t height;
+
+    AABB(uint8_t x, uint8_t y, uint8_t width, uint8_t height) {
+        this->x = x;
+        this->y = y;
+        this->width = width;
+        this->height = height;
+    }
 };
 
 struct Character {
     AABB box;
+    float x;
+    float y;
     float vx;
     float vy;
+
+    void update_pos() {
+        box.x = static_cast<uint8_t>(x);
+        box.y = static_cast<uint8_t>(y);
+    }
 };
 
 void draw_AABB(const AABB & box, Colour565 colour) {
@@ -25,9 +41,9 @@ void draw_AABB(const AABB & box, Colour565 colour) {
     }
 }
 
-void apply_physics(Character & character) {
-    character.box.y += static_cast<int8_t>(character.vy); 
-    character.box.x += static_cast<int8_t>(character.vx); 
+void apply_physics(Character & character, const std::vector<AABB>& environment, int64_t delta) {
+    character.y += character.vy * (static_cast<float>(delta) * 1e-6f); 
+    character.y += character.vx * (static_cast<float>(delta) * 1e-6f); 
 
     if(character.box.x < 0) {character.box.x = 1; }
     if(character.box.x > LCD_WIDTH) {character.box.x = LCD_WIDTH - 1; }
@@ -37,28 +53,45 @@ void apply_physics(Character & character) {
         character.vy = 0;
     }
 
-    character.vy += 0.3;
+    character.vy += 0.6;
 }
 
 int gameloop() {
-    Character myCharacter {15,30,3,7};
+    Character character = {AABB(15,30,3,7),0,0};
+    std::vector<AABB> environment;
+    environment.push_back(AABB(LCD_WIDTH/2,LCD_HEIGHT,LCD_WIDTH/2,LCD_HEIGHT/2));
+
+    absolute_time_t now;
+    int64_t dt_us;
+
+    fill_screen(WHITE);
+    for(AABB box : environment) {
+        draw_AABB(box, GREEN);
+    }
 
     while(true) {
-        if(!gpio_get(JUMP_PIN) && myCharacter.box.y == LCD_HEIGHT) {
-            myCharacter.vy = -5;
+
+        now = get_absolute_time();
+        dt_us = absolute_time_diff_us(last_time, now);
+        last_time = now;
+
+        if(!gpio_get(JUMP_PIN) && character.box.y == LCD_HEIGHT) {
+            character.vy = -5;
         }
-        myCharacter.vx = 0;
+        character.vx = 0;
         if(!gpio_get(LEFT_PIN)) {
-            myCharacter.vx -= 2;
+            character.vx -= 3;
         }
         if(!gpio_get(RIGHT_PIN)) {
-            myCharacter.vx += 2;
+            character.vx += 3;
         }
-        
-        apply_physics(myCharacter);
 
-        fill_screen(WHITE);
-        draw_AABB(myCharacter.box, RED);
+        AABB temp = character.box;
+        apply_physics(character, environment, dt_us);
+        character.update_pos();
+
+        draw_AABB(temp, WHITE);
+        draw_AABB(character.box, RED);
     }
 
     return 0;
@@ -86,6 +119,7 @@ int main() {
         gpio_set_dir(pin, GPIO_IN);
         gpio_pull_up(pin);
     };
+
     init(LEFT_PIN);
     init(RIGHT_PIN);
     init(JUMP_PIN);

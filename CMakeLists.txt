@@ -6,6 +6,8 @@ include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 
 project(pico_test C CXX ASM)
 
+set(CMAKE_CXX_USE_RESPONSE_FILE_FOR_OBJECTS 0)
+
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_C_STANDARD 11)
@@ -50,6 +52,7 @@ target_link_libraries(sort
 target_link_libraries(lcd
     pico_stdlib
     pico_rand
+    pico_time
     pico_status_led
     hardware_spi
 )

@@ -43,17 +43,17 @@ void draw_AABB(const AABB & box, Colour565 colour) {
 
 void apply_physics(Character & character, const std::vector<AABB>& environment, int64_t delta) {
     character.y += character.vy * (static_cast<float>(delta) * 1e-6f); 
-    character.y += character.vx * (static_cast<float>(delta) * 1e-6f); 
+    character.x += character.vx * (static_cast<float>(delta) * 1e-6f); 
+    character.vy += 9.8 * (static_cast<float>(delta) * 1e-6f);
 
     if(character.box.x < 0) {character.box.x = 1; }
-    if(character.box.x > LCD_WIDTH) {character.box.x = LCD_WIDTH - 1; }
+    if(character.box.x > LCD_WIDTH) {character.box.x = LCD_WIDTH; }
 
-    if(character.box.y > LCD_HEIGHT) {
+    if(character.box.y > LCD_HEIGHT - 1 && character.vy > 0) {
         character.box.y = LCD_HEIGHT;
         character.vy = 0;
     }
-
-    character.vy += 0.6;
+    
 }
 
 int gameloop() {
@@ -61,6 +61,8 @@ int gameloop() {
     std::vector<AABB> environment;
     environment.push_back(AABB(LCD_WIDTH/2,LCD_HEIGHT,LCD_WIDTH/2,LCD_HEIGHT/2));
 
+    constexpr float move_speed = 50;
+    constexpr float jump_speed = 20;
     absolute_time_t now;
     int64_t dt_us;
 
@@ -76,14 +78,14 @@ int gameloop() {
         last_time = now;
 
         if(!gpio_get(JUMP_PIN) && character.box.y == LCD_HEIGHT) {
-            character.vy = -5;
+            character.vy = -jump_speed;
         }
         character.vx = 0;
         if(!gpio_get(LEFT_PIN)) {
-            character.vx -= 3;
+            character.vx -= move_speed;
         }
         if(!gpio_get(RIGHT_PIN)) {
-            character.vx += 3;
+            character.vx += move_speed;
         }
 
         AABB temp = character.box;

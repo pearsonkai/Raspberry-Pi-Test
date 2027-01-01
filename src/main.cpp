@@ -1,8 +1,9 @@
 #include "lcd.hpp"
 
+#define UP_PIN 3
 #define LEFT_PIN 2
 #define RIGHT_PIN 1
-#define JUMP_PIN 0
+#define DOWN_PIN 0
 
 absolute_time_t last_time = get_absolute_time();
 
@@ -18,6 +19,8 @@ struct AABB {
         this->width = width;
         this->height = height;
     }
+
+    
 };
 
 struct Character {
@@ -44,25 +47,16 @@ void draw_AABB(const AABB & box, Colour565 colour) {
 void apply_physics(Character & character, const std::vector<AABB>& environment, int64_t delta) {
     character.y += character.vy * (static_cast<float>(delta) * 1e-6f); 
     character.x += character.vx * (static_cast<float>(delta) * 1e-6f); 
-    character.vy += 9.8 * (static_cast<float>(delta) * 1e-6f);
-
-    if(character.box.x < 0) {character.box.x = 1; }
-    if(character.box.x > LCD_WIDTH) {character.box.x = LCD_WIDTH; }
-
-    if(character.box.y > LCD_HEIGHT - 1 && character.vy > 0) {
-        character.box.y = LCD_HEIGHT;
-        character.vy = 0;
-    }
     
+
 }
 
 int gameloop() {
-    Character character = {AABB(15,30,3,7),0,0};
+    Character character = {AABB(15,30,7,7),0,0};
     std::vector<AABB> environment;
     environment.push_back(AABB(LCD_WIDTH/2,LCD_HEIGHT,LCD_WIDTH/2,LCD_HEIGHT/2));
 
-    constexpr float move_speed = 50;
-    constexpr float jump_speed = 20;
+    constexpr float move_speed = 60;
     absolute_time_t now;
     int64_t dt_us;
 
@@ -77,16 +71,22 @@ int gameloop() {
         dt_us = absolute_time_diff_us(last_time, now);
         last_time = now;
 
-        if(!gpio_get(JUMP_PIN) && character.box.y == LCD_HEIGHT) {
-            character.vy = -jump_speed;
-        }
         character.vx = 0;
+        character.vy = 0;
+        
         if(!gpio_get(LEFT_PIN)) {
             character.vx -= move_speed;
         }
         if(!gpio_get(RIGHT_PIN)) {
             character.vx += move_speed;
         }
+        if(!gpio_get(UP_PIN)) {
+            character.vy -= move_speed;
+        }
+        if(!gpio_get(DOWN_PIN)) {
+            character.vy += move_speed;
+        }
+
 
         AABB temp = character.box;
         apply_physics(character, environment, dt_us);
@@ -124,7 +124,8 @@ int main() {
 
     init(LEFT_PIN);
     init(RIGHT_PIN);
-    init(JUMP_PIN);
+    init(DOWN_PIN);
+    init(UP_PIN);
     
 
     gameloop();
